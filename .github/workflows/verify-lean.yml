@@ -1,0 +1,31 @@
+name: Verify Lean 4.14.0 Proofs
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean 4.14.0 via elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.14.0
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Check for sorry or custom axioms
+        run: |
+          if grep -rnE '(sorry|admit|axiom|native_decide)' --include='*.lean' .; then
+            echo "ERROR: Forbidden escape hatch detected."
+            exit 1
+          fi
+      - name: Kernel-verify all Lean 4 files
+        run: |
+          lean --version
+          shopt -s globstar nullglob
+          for f in **/*.lean; do
+            echo "Verifying $f ..."
+            lean "$f"
+          done
